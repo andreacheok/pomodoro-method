@@ -4,7 +4,7 @@
  */
 .tomato-timer {
   --tomato: clamp(165px, min(18vw, 28vh), 245px);
-  --canvas: calc(var(--tomato) * 2.1); /* CANVAS_SCALE in TomatoScene.ts */
+  --photo: calc(var(--tomato) * 2.1); /* PHOTO_SCALE in DialScene.ts */
   position: relative;
   width: var(--tomato);
   height: calc(var(--tomato) * 1.27);
@@ -48,15 +48,30 @@
   position: absolute;
   left: 50%;
   bottom: calc(var(--tomato) * -0.47);
-  width: var(--canvas);
-  height: var(--canvas);
+  width: var(--photo);
+  height: var(--photo);
   translate: -50% 0;
   /* Sideways swipes turn the dial, up and down still scrolls the page. */
   touch-action: pan-y;
   outline: none;
 }
-.tomato-timer__stage canvas {
+.tomato-timer__object {
+  height: 100%;
+  opacity: 0;
+  transform-origin: 50% 72%; /* where it touches the desk */
+  transition: scale 180ms ease-out;
+}
+.tomato-timer__stage[data-loaded='true'] .tomato-timer__object {
+  opacity: 1;
   animation: tomato-appear 900ms ease-out;
+}
+/* Gives very slightly under a finger. */
+.tomato-timer__stage[data-pressed='true'] .tomato-timer__object {
+  scale: 1.006 0.985;
+}
+.tomato-timer__object :is(img, canvas) {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -88,13 +103,6 @@
   inset: 23%;
   border: 1.5px solid var(--ink);
   border-radius: 50%;
-}
-.tomato-timer__stage[data-no3d='true']::before {
-  content: '';
-  position: absolute;
-  inset: 26%;
-  border-radius: 50%;
-  background: #a3a19d;
 }
 
 /* Tucked just below and to the right of the numbers. */
@@ -143,7 +151,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tomato-timer__time,
-  .tomato-timer__stage canvas,
+  .tomato-timer__object,
+  .tomato-timer__stage[data-loaded='true'] .tomato-timer__object,
   .tomato-timer__controls button {
     transition: none;
     animation: none;

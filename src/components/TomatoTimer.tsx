@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { DIAL_MAX, MINUTE, usePomodoro } from '../hooks/usePomodoro'
-import { CANVAS_SCALE, TomatoScene } from '../scene/TomatoScene'
-import type { Finish } from '../scene/TomatoScene'
+import tomatoPhoto from '../assets/tomato.webp'
+import { DialScene, PHOTO_SCALE } from '../scene/DialScene'
 import './TomatoTimer.css'
 
 /** Moving further than this turns a press into a drag of the dial. */
@@ -16,65 +16,60 @@ function clockText(ms: number) {
 
 type Press = { id: number; x: number; remaining: number; dragging: boolean; wasRunning: boolean }
 
-export function TomatoTimer({ finish = 'steel' }: { finish?: Finish }) {
+export function TomatoTimer() {
   const { mode, status, remaining, rang, toggle, skip, setRemaining } = usePomodoro()
   const stage = useRef<HTMLDivElement>(null)
-  const scene = useRef<TomatoScene | null>(null)
+  const object = useRef<HTMLDivElement>(null)
+  const scene = useRef<DialScene | null>(null)
   const press = useRef<Press | null>(null)
   const [hovered, setHovered] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const [no3d, setNo3d] = useState(false)
+  const [pressed, setPressed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     const host = stage.current!
     const canvas = document.createElement('canvas')
-    let tomato: TomatoScene
+    let dial: DialScene
     try {
-      tomato = new TomatoScene(canvas, finish)
+      dial = new DialScene(canvas)
     } catch {
-      // No WebGL here: a plain circle stands in, and the timer still works.
-      const id = setTimeout(() => setNo3d(true))
-      return () => clearTimeout(id)
+      return // No WebGL here: the photo still shows and the timer still works.
     }
-    host.append(canvas)
-    scene.current = tomato
+    object.current!.append(canvas)
+    scene.current = dial
 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const applyMotion = () => (tomato.reducedMotion = motion.matches)
+    const applyMotion = () => (dial.reducedMotion = motion.matches)
     applyMotion()
     motion.addEventListener('change', applyMotion)
-    const observer = new ResizeObserver(() => tomato.setSize(host.clientWidth))
+    const observer = new ResizeObserver(() => dial.setSize(host.clientWidth))
     observer.observe(host)
 
     return () => {
       motion.removeEventListener('change', applyMotion)
       observer.disconnect()
-      tomato.dispose()
+      dial.dispose()
       canvas.remove()
       scene.current = null
     }
-  }, [finish])
+  }, [])
 
   useEffect(() => {
     scene.current?.setMinutes(remaining / MINUTE)
-  }, [remaining, finish])
+  }, [remaining])
 
   const time = clockText(remaining)
   useEffect(() => {
     document.title = `${time} · ${mode}`
   }, [time, mode])
 
-  /** Pointer position across the canvas, from -1 to 1, with y pointing up. */
-  const locate = (event: PointerEvent) => {
-    const box = stage.current!.getBoundingClientRect()
-    return {
-      x: ((event.clientX - box.left) / box.width) * 2 - 1,
-      y: 1 - ((event.clientY - box.top) / box.height) * 2,
-    }
-  }
+  /** The tomato is a circle in the middle of the photo. */
   const onTomato = (event: PointerEvent) => {
-    const { x, y } = locate(event)
-    return scene.current ? scene.current.hits(x, y) : Math.hypot(x, y) < 1 / CANVAS_SCALE
+    const box = stage.current!.getBoundingClientRect()
+    const x = event.clientX - box.left - box.width / 2
+    const y = event.clientY - box.top - box.height / 2
+    return Math.hypot(x, y) < box.width / PHOTO_SCALE / 2
   }
 
   const handleDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -87,7 +82,7 @@ export function TomatoTimer({ finish = 'steel' }: { finish?: Finish }) {
       dragging: false,
       wasRunning: status === 'running',
     }
-    scene.current?.press()
+    setPressed(true)
   }
 
   const handleMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -103,13 +98,13 @@ export function TomatoTimer({ finish = 'steel' }: { finish?: Finish }) {
       p.dragging = true
       p.x = event.clientX
       setDragging(true)
-      scene.current?.release()
+      setPressed(false)
       scene.current?.setDragging(true)
       if (p.wasRunning) toggle() // hold the clock while the dial is in hand
       return
     }
     // The front of the dial stays under the finger: 6 degrees is one minute.
-    const radius = stage.current!.clientWidth / CANVAS_SCALE / 2
+    const radius = stage.current!.clientWidth / PHOTO_SCALE / 2
     const minutes = moved / radius / (Math.PI / 30)
     setRemaining(p.remaining + minutes * MINUTE)
   }
@@ -118,9 +113,9 @@ export function TomatoTimer({ finish = 'steel' }: { finish?: Finish }) {
     const p = press.current
     if (!p || p.id !== event.pointerId) return
     press.current = null
+    setPressed(false)
     const cancelled = event.type === 'pointercancel'
     if (!p.dragging) {
-      scene.current?.release()
       if (!cancelled) toggle()
       return
     }
@@ -187,7 +182,8 @@ export function TomatoTimer({ finish = 'steel' }: { finish?: Finish }) {
       <div
         ref={stage}
         className="tomato-timer__stage"
-        data-no3d={no3d}
+        data-loaded={loaded}
+        data-pressed={pressed}
         role="slider"
         tabIndex={0}
         aria-label={`Minutes left in this ${mode}. Space starts or pauses.`}
@@ -201,7 +197,11 @@ export function TomatoTimer({ finish = 'steel' }: { finish?: Finish }) {
         onPointerCancel={handleUp}
         onPointerLeave={handleLeave}
         onKeyDown={handleKey}
-      />
+      >
+        <div ref={object} className="tomato-timer__object">
+          <img src={tomatoPhoto} alt="" draggable={false} onLoad={() => setLoaded(true)} />
+        </div>
+      </div>
     </section>
   )
 }
