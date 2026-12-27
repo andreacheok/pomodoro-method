@@ -27,8 +27,8 @@ export const CANVAS_SCALE = 1.7
 
 /** The two metals to choose from. Print is the dial numbers and arrow. */
 export const FINISHES = {
-  steel: { body: 0x979694, leaves: 0x979694, print: 0x1b1a19, bounce: [0.1, 0.1, 0.1] },
-  red: { body: 0x8c4a44, leaves: 0x979694, print: 0xf4f1ec, bounce: [0.2, 0.05, 0.04] },
+  steel: { body: 0xd2d0cd, leaves: 0xd2d0cd, print: 0x1b1a19, bounce: [0.1, 0.1, 0.1] },
+  red: { body: 0x9a4e47, leaves: 0xd2d0cd, print: 0xf4f1ec, bounce: [0.2, 0.05, 0.04] },
 } as const
 export type Finish = keyof typeof FINISHES
 
@@ -122,11 +122,13 @@ export class TomatoScene {
       new THREE.MeshPhysicalMaterial({
         color,
         metalness: 1,
-        roughness: 0.62,
+        roughness: 0.4,
         roughnessMap: grain,
         bumpMap: grain,
-        bumpScale: 0.1,
-        anisotropy: 0.45,
+        bumpScale: 0.08,
+        // Brushed lines smear reflections across themselves, into upright bands.
+        anisotropy: 0.55,
+        anisotropyRotation: Math.PI / 2,
         vertexColors: true,
       })
     const bodyMetal = metal(colors.body)
@@ -167,7 +169,10 @@ export class TomatoScene {
     body.add(top, core, arrow, this.dial, this.leaves)
     this.tomato.position.y = BASE_Y
     this.tomato.add(body)
-    this.scene.add(this.tomato, this.shadow.mesh)
+    // The lamp itself, high on the left. The studio panels do the rest.
+    const lamp = new THREE.DirectionalLight(0xfffaf2, 0.9)
+    lamp.position.set(-7, 6.5, 2)
+    this.scene.add(this.tomato, this.shadow.mesh, lamp)
   }
 
   setSize(cssPixels: number) {

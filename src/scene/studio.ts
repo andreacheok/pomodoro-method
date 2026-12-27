@@ -18,7 +18,7 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer) {
     return mesh
   }
 
-  // Room: pale overhead, darker towards the horizon, bright white floor.
+  // Room: a pale studio with strips of light around the walls and floor.
   add(
     new THREE.SphereGeometry(20, 48, 32),
     new THREE.ShaderMaterial({
@@ -31,11 +31,25 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer) {
         }`,
       fragmentShader: `
         varying vec3 vDir;
+        float strip(float at, float angle, float width) {
+          float d = atan(sin(angle - at), cos(angle - at)) / width;
+          return exp(-d * d);
+        }
         void main() {
-          float y = normalize(vDir).y;
-          float sky = mix(0.07, 0.5, smoothstep(0.0, 1.0, y));
-          float ground = mix(0.16, 0.62, smoothstep(0.05, 0.9, -y));
-          gl_FragColor = vec4(vec3(y > 0.0 ? sky : ground), 1.0);
+          vec3 dir = normalize(vDir);
+          float angle = atan(dir.x, dir.z); // 0 is towards the viewer
+          float light = mix(0.33, 0.46, smoothstep(-0.2, 1.0, dir.y));
+          // Upright bands of light and dark all the way round. Curved steel
+          // mirrors these as the bright and dark stripes you see on real pans.
+          float bands = 0.68 * strip(-0.8, angle, 0.34)
+            + 0.75 * strip(0.42, angle, 0.16)
+            + 0.7 * strip(1.35, angle, 0.22)
+            - 0.2 * strip(-0.15, angle, 0.25)
+            - 0.24 * strip(0.88, angle, 0.24)
+            - 0.2 * strip(-1.7, angle, 0.35)
+            - 0.34 * strip(3.14, angle, 0.8); // keeps the outline crisp on white
+          light += bands * (1.0 - smoothstep(0.5, 0.92, dir.y));
+          gl_FragColor = vec4(vec3(max(light, 0.04)), 1.0);
         }`,
     }),
   )
@@ -57,11 +71,10 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer) {
     mesh.lookAt(0, 0, 0)
   }
 
-  panel([-7, 8, 1], 8, 7, 8) // big soft window, top left like the card shadows
-  panel([9, 3.5, 3], 3, 8, 3.4) // softer fill on the right
-  panel([-9, 1.5, 6], 2, 7, 1.8) // edge light on the left
-  panel([1, 7, -9], 10, 3, 6) // rim light from behind
-  panel([-1, 2.5, 11], 9, 4, 1.4) // low glow on the dial
+  panel([-8, 7, 2], 4.4, 4.4, 5.5) // the lamp: a soft window, top left
+  panel([-1, 9, -6], 6, 2, 1.6) // light along the far edge
+  panel([8, 7, 2], 2, 6, 2) // a little fill on the right
+  panel([1.5, 11, 3], 5, 5, 0.12) // dark card overhead, for contrast
 
   const pmrem = new THREE.PMREMGenerator(renderer)
   const target = pmrem.fromScene(studio, 0.015)

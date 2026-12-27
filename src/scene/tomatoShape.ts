@@ -7,7 +7,7 @@ import * as THREE from 'three'
 export const BASE_Y = -0.74
 const TOP_HEIGHT = 0.68
 const DIMPLE_DEPTH = 0.2
-const GROOVE_DEPTH = 0.15
+const GROOVE_DEPTH = 0.055
 /** Where the creases run, in degrees. Uneven on purpose: real ones never match. */
 const CREASES = [31, 84, 150, 203, 268, 327].map(THREE.MathUtils.degToRad)
 const CREASE_STRENGTH = [1, 0.72, 0.95, 0.8, 1.05, 0.78]
@@ -88,7 +88,7 @@ function crease(phi: number) {
   let total = 0
   CREASES.forEach((at, i) => {
     const d = angleBetween(phi, at)
-    const narrow = Math.exp(-Math.sqrt(d * d + 0.0025) / 0.17) * 1.34
+    const narrow = Math.exp(-Math.sqrt(d * d + 0.012) / 0.2) * 1.7
     total += CREASE_STRENGTH[i] * narrow
   })
   return total
@@ -160,7 +160,7 @@ function shadeTop(geometry: THREE.BufferGeometry) {
     const x = position.getX(i)
     const z = position.getZ(i)
     const y = position.getY(i)
-    let light = 1 - 0.4 * Math.min(1, crease(Math.atan2(x, z))) * smoothstep(y, 0.1, 0.5)
+    let light = 1 - 0.14 * Math.min(1, crease(Math.atan2(x, z))) * smoothstep(y, 0.1, 0.5)
     light *= 1 - 0.45 * Math.exp(-Math.pow(Math.hypot(x, z) / 0.2, 2))
     // Leaf shadows fall away from the lamp, which is behind on the left.
     const sx = x - 0.05
@@ -170,7 +170,7 @@ function shadeTop(geometry: THREE.BufferGeometry) {
     const along = (radius - HUB) / (leaf.reach - HUB)
     const past = (across - leafWidth(along)) * half * radius + Math.max(0, along - 1) * 0.3
     const blur = 0.03 + 0.07 * THREE.MathUtils.clamp(along, 0, 1)
-    light *= 1 - 0.66 * (1 - smoothstep(past, -blur * 0.4, blur))
+    light *= 1 - 0.5 * (1 - smoothstep(past, -blur * 0.4, blur))
     light *= 1 - 0.35 * Math.exp(-Math.max(y, 0) / 0.02)
     colors.push(light, light, light)
   }
@@ -199,7 +199,7 @@ export function createBottomGeometry() {
     const y = position.getY(i)
     // Darker towards the table, and just under the lip of the top half.
     const light =
-      (0.5 + 0.5 * smoothstep(y, BASE_Y, -0.3)) * (1 - 0.4 * Math.exp(y / 0.025))
+      (0.62 + 0.38 * smoothstep(y, BASE_Y, -0.35)) * (1 - 0.4 * Math.exp(y / 0.025))
     colors.push(light, light, light)
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
@@ -330,7 +330,7 @@ export function createStemGeometry() {
  */
 export function createGrainTexture() {
   const width = 512
-  const height = 512
+  const height = 1024
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
@@ -346,14 +346,14 @@ export function createGrainTexture() {
     let streak = random()
     for (let x = 0; x < width; x++) {
       if (random() < 0.012) streak = random()
-      const value = 165 + 60 * (line - 0.5) + 44 * (streak - 0.5) + 26 * (random() - 0.5)
+      const value = 190 + 70 * (line - 0.5) + 40 * (streak - 0.5) + 14 * (random() - 0.5)
       image.data.set([value, value, value, 255], (y * width + x) * 4)
     }
   }
   g.putImageData(image, 0, 0)
   const texture = new THREE.CanvasTexture(canvas)
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-  texture.repeat.set(2, 3)
+  texture.repeat.set(2, 4)
   texture.anisotropy = 8
   return texture
 }
@@ -367,7 +367,7 @@ export function createBandTexture(anisotropy: number) {
   g.fillStyle = '#fff'
   g.textAlign = 'center'
   g.textBaseline = 'alphabetic'
-  g.font = '600 122px "Helvetica Neue", Arial, sans-serif'
+  g.font = '500 122px "Helvetica Neue", Arial, sans-serif'
   for (let minute = 0; minute < 60; minute++) {
     // Numbers climb to the left, so the dial turns left as time runs out.
     const x = (1 - minute / 60) * canvas.width

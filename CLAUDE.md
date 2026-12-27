@@ -17,7 +17,7 @@ A calm, white, minimal pomodoro site with one playful 3D object. Vite, React, Ty
 
 Click starts or pauses. Dragging the dial left fast-forwards, right adds time (up to 60 minutes). The time sits behind the tomato on purpose. The next round waits for a click. The tomato drops in on load, rocks gently while waiting, tick-tocks while running, holds still when paused, and turns towards the cursor.
 
-The metal is fully gray brushed stainless steel, like a well-made desk object, with dark printed numbers. `FINISHES` in `TomatoScene.ts` also has a muted red. Leaves and stem are thick, sculpted and look cast in one piece with the body. Andrea wants it satin and realistic, not shiny, and never static or seen straight on.
+The metal is light, bright brushed stainless steel with upright bands of reflection and dark printed numbers, lit by a lamp from the top left. The divots are shallow. `FINISHES` in `TomatoScene.ts` also has a muted red. Leaves and stem are thick, sculpted and look cast in one piece with the body. Andrea wants it realistic like a real steel kitchen timer, and never static or seen straight on.
 
 ## Planned, not built
 
