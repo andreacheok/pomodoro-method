@@ -7,22 +7,34 @@ import {
   createBandGeometry,
   createBandTexture,
   createBottomGeometry,
+  createGrainTexture,
   createLeafGeometry,
   createStemGeometry,
   createTopGeometry,
+  LEAVES,
 } from './tomatoShape'
 
 /** How far above the table the camera sits. Higher hides the numbers. */
-const CAMERA_ELEVATION = THREE.MathUtils.degToRad(33)
-const CAMERA_DISTANCE = 9
+const CAMERA_ELEVATION = THREE.MathUtils.degToRad(34)
+/** A wide lens up close gives depth: near things swell, far things shrink. */
+const CAMERA_FOV = 36
+const CAMERA_DISTANCE = 5.5
+/** The horizon leans a little, as if seen mid-swoop. */
+const CAMERA_ROLL = THREE.MathUtils.degToRad(-6)
+/** The tomato is turned so its arrow points off to one side. */
+const RESTING_TURN = THREE.MathUtils.degToRad(-24)
 /** The canvas is this many times wider than the tomato, to fit the shadow. */
 export const CANVAS_SCALE = 1.7
 
-const RED = 0xd4100c
-const GREEN = 0x0f8a4a
-const STEM = 0x0a3d24
-const MAX_TILT = THREE.MathUtils.degToRad(7)
+const RED = 0xd01a12
+const GREEN = 0x2c7a3f
+const STEM = 0x24502c
+const MAX_TILT = THREE.MathUtils.degToRad(9)
+const MAX_TURN = THREE.MathUtils.degToRad(16)
 const RADIANS_PER_MINUTE = (Math.PI * 2) / 60
+
+/** What the tomato does when nobody touches it. */
+export type Life = 'resting' | 'ticking' | 'still'
 
 class Spring {
   value = 0
@@ -50,8 +62,9 @@ export class TomatoScene {
 
   private renderer: THREE.WebGLRenderer
   private scene = new THREE.Scene()
-  private camera: THREE.OrthographicCamera
+  private camera: THREE.PerspectiveCamera
   private tomato = new THREE.Group()
+  private body = new THREE.Group()
   private dial = new THREE.Group()
   private leaves = new THREE.Group()
   private shadow = createGroundShadow()
@@ -63,6 +76,12 @@ export class TomatoScene {
   private leafSquish = new Spring(260, 11)
   private tiltX = new Spring(120, 15)
   private tiltZ = new Spring(120, 15)
+  private turn = new Spring(70, 12)
+  private height = new Spring(150, 11)
+  private life: Life = 'resting'
+  private rock = 0
+  private rockAmount = 0
+  private lastTick = 0
   private rattle = 0
   private minutes = 0
   private targetMinutes = 0
@@ -78,14 +97,14 @@ export class TomatoScene {
     this.renderer.toneMapping = THREE.NeutralToneMapping
     this.renderer.toneMappingExposure = 1
 
-    const half = CANVAS_SCALE
-    this.camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 30)
+    this.camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.1, 30)
+    this.camera.up.set(Math.sin(CAMERA_ROLL), Math.cos(CAMERA_ROLL), 0)
     this.camera.position.set(
       0,
       Math.sin(CAMERA_ELEVATION) * CAMERA_DISTANCE,
       Math.cos(CAMERA_ELEVATION) * CAMERA_DISTANCE,
     )
-    this.camera.lookAt(0, -0.05, 0)
+    this.camera.lookAt(0, -0.12, 0)
 
     this.environment = createStudioEnvironment(this.renderer)
     this.scene.environment = this.environment.texture
@@ -94,19 +113,21 @@ export class TomatoScene {
   }
 
   private build() {
+    const grain = createGrainTexture()
     const red = new THREE.MeshPhysicalMaterial({
       color: RED,
-      metalness: 1,
-      roughness: 0.24,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.08,
+      metalness: 0.92,
+      roughness: 0.62,
+      roughnessMap: grain,
+      bumpMap: grain,
+      bumpScale: 0.12,
+      anisotropy: 0.3,
+      vertexColors: true,
     })
     const green = new THREE.MeshPhysicalMaterial({
       color: GREEN,
-      metalness: 1,
-      roughness: 0.3,
-      clearcoat: 0.3,
-      clearcoatRoughness: 0.2,
+      metalness: 0.7,
+      roughness: 0.5,
       side: THREE.DoubleSide,
     })
     const stemGreen = green.clone()
@@ -135,19 +156,14 @@ export class TomatoScene {
     )
     this.dial.add(bottom, band)
 
-    const leafCount = 6
-    for (let i = 0; i < leafCount; i++) {
-      const wobble = Math.sin(i * 2.7)
-      const phi = ((i + 0.5) / leafCount) * Math.PI * 2 + wobble * 0.13
-      this.leaves.add(
-        new THREE.Mesh(createLeafGeometry(phi, 0.6 + wobble * 0.06, 0.092), green),
-      )
+    for (const { phi, length, width } of LEAVES) {
+      this.leaves.add(new THREE.Mesh(createLeafGeometry(phi, length, width), green))
     }
     const stem = createStemGeometry()
     this.leaves.add(new THREE.Mesh(stem.tube, stemGreen), new THREE.Mesh(stem.cap, stemGreen))
 
     this.solid = [top, bottom, this.leaves]
-    const body = new THREE.Group()
+    const { body } = this
     body.position.y = -BASE_Y // pivot on the table, so it squashes downwards
     body.add(top, core, arrow, this.dial, this.leaves)
     this.tomato.position.y = BASE_Y
@@ -185,11 +201,24 @@ export class TomatoScene {
     if (!this.reducedMotion) this.squish.velocity -= 1.2
   }
 
-  /** x and y run from -1 to 1 across the tomato. Null when the cursor leaves. */
+  /** Leans and turns towards a point. -1 to 1, or null to face front again. */
   lookAt(point: { x: number; y: number } | null) {
     const still = !point || this.reducedMotion
     this.tiltX.target = still ? 0 : -point.y * MAX_TILT
     this.tiltZ.target = still ? 0 : -point.x * MAX_TILT
+    this.turn.target = still ? 0 : point.x * MAX_TURN
+  }
+
+  setLife(life: Life) {
+    this.life = life
+    this.lastTick = this.clock
+  }
+
+  /** Drops onto the page, spinning a little as it lands. */
+  arrive() {
+    if (this.reducedMotion) return
+    this.height.value = 1.1
+    this.turn.value = -1.5
   }
 
   ring() {
@@ -208,10 +237,26 @@ export class TomatoScene {
     this.last = now
     this.clock += dt
 
-    const springs = [this.squish, this.leafSquish, this.tiltX, this.tiltZ]
+    const springs = [
+      this.squish,
+      this.leafSquish,
+      this.tiltX,
+      this.tiltZ,
+      this.turn,
+      this.height,
+    ]
+    this.live(dt)
     this.leafSquish.target = this.squish.value
     const steps = 4
-    for (let i = 0; i < steps; i++) springs.forEach((s) => s.step(dt / steps))
+    for (let i = 0; i < steps; i++) {
+      springs.forEach((s) => s.step(dt / steps))
+      // Landing: bounce off the table and squash with the impact.
+      if (this.height.value < 0 && this.height.velocity < 0) {
+        this.squish.velocity -= this.height.velocity * 0.4
+        this.height.value = 0
+        this.height.velocity *= -0.28
+      }
+    }
 
     const gap = this.targetMinutes - this.minutes
     const speed = this.reducedMotion ? 1000 : this.dragging ? 45 : 7
@@ -221,7 +266,7 @@ export class TomatoScene {
     if (dialMoved) this.minutes = nextMinutes
 
     this.rattle = Math.max(0, this.rattle - dt / 0.95)
-    const moving = dialMoved || this.rattle > 0 || springs.some((s) => !s.resting)
+    const moving = dialMoved || this.rattle > 0 || this.rockAmount > 0.001 || springs.some((s) => !s.resting)
     if (moving) this.dirty = true
     if (!this.dirty) return
     this.dirty = moving
@@ -229,18 +274,33 @@ export class TomatoScene {
     this.renderer.render(this.scene, this.camera)
   }
 
+  /** Small signs of life: a slow rock at rest, a tick-tock while running. */
+  private live(dt: number) {
+    const rocking = this.life === 'resting' && !this.reducedMotion
+    this.rockAmount += ((rocking ? 1 : 0) - this.rockAmount) * (1 - Math.exp(-dt * 2.5))
+    this.rock += dt
+    if (this.life !== 'ticking' || this.reducedMotion) return
+    if (this.clock - this.lastTick >= 1) {
+      this.lastTick += 1
+      this.tiltZ.velocity += (Math.floor(this.lastTick) % 2 ? 1 : -1) * 0.42
+      this.squish.velocity += 0.16
+    }
+  }
+
   private pose() {
     const s = this.squish.value
     const shake = Math.sqrt(this.rattle) * Math.min(1, (1 - this.rattle) * 12)
-    const hop = shake * 0.035 * Math.abs(Math.sin(this.clock * 38))
+    const hop = shake * 0.035 * Math.abs(Math.sin(this.clock * 38)) + this.height.value
+    const sway = this.rockAmount * 0.03
 
     this.tomato.scale.set(1 + s * 0.55, 1 - s, 1 + s * 0.55)
     this.tomato.position.y = BASE_Y + hop
     this.tomato.rotation.set(
-      this.tiltX.value,
+      this.tiltX.value + sway * 0.7 * Math.sin(this.rock * 1.1 + 1),
       shake * 0.05 * Math.sin(this.clock * 61),
-      this.tiltZ.value + shake * 0.05 * Math.sin(this.clock * 76),
+      this.tiltZ.value + sway * Math.sin(this.rock * 1.5) + shake * 0.05 * Math.sin(this.clock * 76),
     )
+    this.body.rotation.y = RESTING_TURN + this.turn.value + sway * 1.6 * Math.sin(this.rock * 0.75)
     // Leaves arrive a moment after the body, which makes it feel soft.
     const lag = this.leafSquish.value - s
     this.leaves.scale.set(1 + lag * 0.5, 1 - lag * 1.1, 1 + lag * 0.5)
@@ -262,8 +322,11 @@ export class TomatoScene {
     this.scene.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return
       object.geometry.dispose()
-      const material = object.material as THREE.Material & { map?: THREE.Texture | null }
+      const material = object.material as THREE.Material & { map?: THREE.Texture | null
+        bumpMap?: THREE.Texture | null
+      }
       material.map?.dispose()
+      material.bumpMap?.dispose()
       material.dispose()
     })
     this.environment.dispose()

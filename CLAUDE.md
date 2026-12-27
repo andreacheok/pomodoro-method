@@ -15,7 +15,9 @@ A calm, white, minimal pomodoro site with one playful 3D object. Vite, React, Ty
 - `src/scene/tomatoShape.ts` holds the shape of the tomato, leaves and dial numbers.
 - `src/scene/studio.ts` holds the lights reflected in the metal. `groundShadow.ts` draws the drop shadow.
 
-Click starts or pauses. Dragging the dial left fast-forwards, right adds time (up to 60 minutes). The time sits behind the tomato on purpose. The next round waits for a click.
+Click starts or pauses. Dragging the dial left fast-forwards, right adds time (up to 60 minutes). The time sits behind the tomato on purpose. The next round waits for a click. The tomato drops in on load, rocks gently while waiting, tick-tocks while running, holds still when paused, and turns towards the cursor.
+
+Andrea wants the metal satin and realistic, not shiny, and never static or seen straight on.
 
 ## Planned, not built
 

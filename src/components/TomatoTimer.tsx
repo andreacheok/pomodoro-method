@@ -38,16 +38,32 @@ export function TomatoTimer() {
     host.append(canvas)
     scene.current = tomato
 
+    const watchCursor = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== 'mouse') return
+      const box = host.getBoundingClientRect()
+      const reach = (offset: number, span: number) => Math.max(-1, Math.min(1, offset / span))
+      tomato.lookAt({
+        x: reach(event.clientX - box.left - box.width / 2, box.width),
+        y: reach(box.top + box.height / 2 - event.clientY, box.height),
+      })
+    }
+    const forgetCursor = () => tomato.lookAt(null)
+    window.addEventListener('pointermove', watchCursor)
+    document.documentElement.addEventListener('pointerleave', forgetCursor)
+
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const applyMotion = () => (tomato.reducedMotion = motion.matches)
     applyMotion()
     motion.addEventListener('change', applyMotion)
     const observer = new ResizeObserver(() => tomato.setSize(host.clientWidth))
     observer.observe(host)
+    tomato.arrive()
 
     return () => {
       motion.removeEventListener('change', applyMotion)
       observer.disconnect()
+      window.removeEventListener('pointermove', watchCursor)
+      document.documentElement.removeEventListener('pointerleave', forgetCursor)
       tomato.dispose()
       canvas.remove()
       scene.current = null
@@ -61,6 +77,17 @@ export function TomatoTimer() {
   useEffect(() => {
     if (status === 'done' && rang) scene.current?.ring()
   }, [status, rang])
+
+  // It ticks while running, rocks gently when waiting, and holds still if paused.
+  useEffect(() => {
+    scene.current?.setLife(
+      dragging || status === 'paused' || status === 'done'
+        ? 'still'
+        : status === 'running'
+          ? 'ticking'
+          : 'resting',
+    )
+  }, [status, dragging])
 
   const time = clockText(remaining)
   useEffect(() => {
@@ -96,10 +123,7 @@ export function TomatoTimer() {
   const handleMove = (event: PointerEvent<HTMLDivElement>) => {
     const p = press.current
     if (!p) {
-      const over = event.pointerType === 'mouse' && onTomato(event)
-      setHovered(over)
-      const { x, y } = locate(event)
-      scene.current?.lookAt(over ? { x: x * CANVAS_SCALE, y: y * CANVAS_SCALE } : null)
+      setHovered(event.pointerType === 'mouse' && onTomato(event))
       return
     }
     if (p.id !== event.pointerId) return
@@ -139,7 +163,6 @@ export function TomatoTimer() {
   const handleLeave = () => {
     if (press.current) return
     setHovered(false)
-    scene.current?.lookAt(null)
   }
 
   const handleKey = (event: KeyboardEvent) => {

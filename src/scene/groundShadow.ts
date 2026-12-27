@@ -19,16 +19,16 @@ export function createGroundShadow() {
     },
     vertexShader: `
       varying vec3 vWorld;
-      varying vec2 vScreen;
+      varying vec4 vClip;
       void main() {
         vec4 world = modelMatrix * vec4(position, 1.0);
         vWorld = world.xyz;
         gl_Position = projectionMatrix * viewMatrix * world;
-        vScreen = gl_Position.xy / gl_Position.w;
+        vClip = gl_Position;
       }`,
     fragmentShader: `
       varying vec3 vWorld;
-      varying vec2 vScreen;
+      varying vec4 vClip;
       uniform vec3 uCenter;
       uniform vec3 uRadii;
       uniform float uLift;
@@ -43,7 +43,7 @@ export function createGroundShadow() {
       }
 
       void main() {
-        vec3 lamp = normalize(vec3(-0.5, 1.0, -0.24));
+        vec3 lamp = normalize(vec3(-0.42, 1.0, -0.3));
         vec3 side = normalize(cross(lamp, vec3(0.0, 0.0, 1.0)));
         vec3 up = cross(side, lamp);
         float shade = 0.0;
@@ -56,13 +56,13 @@ export function createGroundShadow() {
         shade /= 40.0;
 
         float r = length((vWorld.xz - uCenter.xz) / uRadii.xz);
-        float contact = exp(-max(r - 0.56, 0.0) * 6.5) * exp(-uLift * 9.0);
+        float contact = exp(-max(r - 0.6, 0.0) * 5.5) * exp(-uLift * 9.0);
         float ambient = exp(-max(r - 0.5, 0.0) * 4.2) * 0.24;
 
-        float alpha = 1.0 - (1.0 - shade * 0.34) * (1.0 - contact * 0.6) * (1.0 - ambient);
+        float alpha = 1.0 - (1.0 - shade * 0.42) * (1.0 - contact * 0.72) * (1.0 - ambient);
         // Fade to nothing before the edge of the canvas, so it never looks cut off.
-        vec2 edge = abs(vScreen);
-        alpha *= 1.0 - smoothstep(0.6, 1.0, max(edge.x, edge.y));
+        vec2 edge = 1.0 - smoothstep(vec2(0.55), vec2(1.0), abs(vClip.xy / vClip.w));
+        alpha *= edge.x * edge.y;
         // Red metal throws a little red back onto the table.
         vec3 tint = mix(vec3(0.05, 0.04, 0.05), vec3(0.32, 0.02, 0.01), contact * 0.7 + ambient);
         gl_FragColor = vec4(tint, alpha);
