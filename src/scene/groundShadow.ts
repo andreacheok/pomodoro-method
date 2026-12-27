@@ -16,6 +16,7 @@ export function createGroundShadow() {
       uCenter: { value: new THREE.Vector3() },
       uRadii: { value: new THREE.Vector3(1, -BASE_Y, 1) },
       uLift: { value: 0 },
+      uBounce: { value: new THREE.Vector3() },
     },
     vertexShader: `
       varying vec3 vWorld;
@@ -32,6 +33,7 @@ export function createGroundShadow() {
       uniform vec3 uCenter;
       uniform vec3 uRadii;
       uniform float uLift;
+      uniform vec3 uBounce;
 
       float blocked(vec3 dir) {
         // Distance from the tomato's centre to this light ray, in tomato radii.
@@ -59,12 +61,12 @@ export function createGroundShadow() {
         float contact = exp(-max(r - 0.6, 0.0) * 5.5) * exp(-uLift * 9.0);
         float ambient = exp(-max(r - 0.5, 0.0) * 4.2) * 0.24;
 
-        float alpha = 1.0 - (1.0 - shade * 0.42) * (1.0 - contact * 0.72) * (1.0 - ambient);
+        float alpha = 1.0 - (1.0 - shade * 0.36) * (1.0 - contact * 0.6) * (1.0 - ambient);
         // Fade to nothing before the edge of the canvas, so it never looks cut off.
         vec2 edge = 1.0 - smoothstep(vec2(0.55), vec2(1.0), abs(vClip.xy / vClip.w));
         alpha *= edge.x * edge.y;
-        // Red metal throws a little red back onto the table.
-        vec3 tint = mix(vec3(0.05, 0.04, 0.05), vec3(0.32, 0.02, 0.01), contact * 0.7 + ambient);
+        // The metal throws a little of its own colour back onto the table.
+        vec3 tint = mix(vec3(0.05), uBounce, contact * 0.7 + ambient);
         gl_FragColor = vec4(tint, alpha);
         #include <colorspace_fragment>
       }`,

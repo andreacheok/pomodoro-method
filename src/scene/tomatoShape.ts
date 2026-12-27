@@ -12,14 +12,19 @@ const GROOVE_DEPTH = 0.15
 const CREASES = [31, 84, 150, 203, 268, 327].map(THREE.MathUtils.degToRad)
 const CREASE_STRENGTH = [1, 0.72, 0.95, 0.8, 1.05, 0.78]
 
-export const LEAVES = [
-  { phi: 0.35, length: 0.66, width: 0.1 },
-  { phi: 1.45, length: 0.56, width: 0.088 },
-  { phi: 2.5, length: 0.68, width: 0.094 },
-  { phi: 3.6, length: 0.58, width: 0.1 },
-  { phi: 4.55, length: 0.67, width: 0.09 },
-  { phi: 5.5, length: 0.6, width: 0.098 },
+/**
+ * The leaves are one solid star, cast together with the stem. Each has its own
+ * direction, reach, sideways curl and how far its tip lifts off the body.
+ */
+const LEAVES = [
+  { phi: 0.42, reach: 0.72, curl: 0.16, lift: 0.1 },
+  { phi: 1.62, reach: 0.62, curl: -0.12, lift: 0.05 },
+  { phi: 2.78, reach: 0.7, curl: 0.14, lift: 0.12 },
+  { phi: 4.12, reach: 0.64, curl: -0.18, lift: 0.07 },
+  { phi: 5.32, reach: 0.74, curl: 0.12, lift: 0.09 },
 ]
+/** Inside this radius the leaves are joined into one piece. */
+const HUB = 0.17
 
 type Surface = (u: number, v: number, out: THREE.Vector3) => void
 
@@ -89,12 +94,12 @@ function crease(phi: number) {
   return total
 }
 
-function topPoint(phi: number, t: number, out: THREE.Vector3) {
+function topPoint(phi: number, t: number, out: THREE.Vector3, creased = true) {
   const angle = t * (Math.PI / 2)
   const ring = Math.pow(Math.cos(angle), 0.82)
   const rise = Math.pow(Math.sin(angle), 0.95)
   // Creases fade out towards the seam and right at the stem.
-  const strength = crease(phi) * smoothstep(rise, 0.12, 0.8) * smoothstep(ring, 0, 0.3)
+  const strength = (creased ? crease(phi) : 0.12) * smoothstep(rise, 0.12, 0.8) * smoothstep(ring, 0, 0.3)
   const r = ring * (1 - GROOVE_DEPTH * strength) - lip(rise * TOP_HEIGHT)
   // A slightly lopsided body, like something moulded from a real tomato.
   const lopsided = 1 + 0.035 * rise * Math.sin(phi + 0.8)
@@ -103,14 +108,14 @@ function topPoint(phi: number, t: number, out: THREE.Vector3) {
   out.set(Math.sin(phi) * Math.max(r, 0), y, Math.cos(phi) * Math.max(r, 0))
 }
 
-/** Height of the top half at a given distance from the centre. */
+/** Height of the top half, ignoring creases, at a distance from the centre. */
 function topHeightAt(phi: number, radius: number) {
   let low = 0
   let high = 1
   const p = new THREE.Vector3()
   for (let i = 0; i < 24; i++) {
     const mid = (low + high) / 2
-    topPoint(phi, mid, p)
+    topPoint(phi, mid, p, false)
     if (Math.hypot(p.x, p.z) > radius) low = mid
     else high = mid
   }
@@ -125,9 +130,27 @@ function bottomPoint(phi: number, t: number, out: THREE.Vector3, offset = 0) {
   out.set(Math.sin(phi) * Math.max(r, 0), y, Math.cos(phi) * Math.max(r, 0))
 }
 
-const leafHalfWidth = (s: number, width: number) =>
-  width * Math.max(Math.pow(Math.sin(Math.PI * Math.pow(s * 0.985 + 0.015, 0.62)), 0.9), 0) +
-  0.012 * (1 - s)
+const signedAngle = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
+
+/** The leaf a direction belongs to, and how far off its midrib it is (0 to 1). */
+function leafAt(phi: number) {
+  let index = 0
+  let offset = Infinity
+  LEAVES.forEach((leaf, i) => {
+    const d = signedAngle(phi, leaf.phi)
+    if (Math.abs(d) < Math.abs(offset)) {
+      offset = d
+      index = i
+    }
+  })
+  const next = LEAVES[(index + (offset > 0 ? 1 : LEAVES.length - 1)) % LEAVES.length]
+  const half = Math.abs(signedAngle(next.phi, LEAVES[index].phi)) / 2
+  return { leaf: LEAVES[index], across: Math.min(1, Math.abs(offset) / half), half }
+}
+
+const POINTINESS = 1.55
+/** How wide a leaf is at a distance along it, as a share of its full sector. */
+const leafWidth = (along: number) => 1 - Math.pow(THREE.MathUtils.clamp(along, 0, 1), 1 / POINTINESS)
 
 /** Soft shade where light can't reach: under the leaves and down the creases. */
 function shadeTop(geometry: THREE.BufferGeometry) {
@@ -142,16 +165,12 @@ function shadeTop(geometry: THREE.BufferGeometry) {
     // Leaf shadows fall away from the lamp, which is behind on the left.
     const sx = x - 0.05
     const sz = z - 0.045
-    for (const leaf of LEAVES) {
-      const along = sx * Math.sin(leaf.phi) + sz * Math.cos(leaf.phi)
-      const side = Math.abs(sx * Math.cos(leaf.phi) - sz * Math.sin(leaf.phi))
-      const s = along / leaf.length
-      if (s < -0.05 || s > 1.12) continue
-      const half = leafHalfWidth(THREE.MathUtils.clamp(s, 0, 1), leaf.width)
-      const blur = 0.035 + 0.05 * Math.max(s, 0)
-      const cover = 1 - smoothstep(side, half - blur * 0.5, half + blur)
-      light *= 1 - 0.62 * cover * (1 - smoothstep(s, 0.85, 1.12))
-    }
+    const radius = Math.hypot(sx, sz)
+    const { leaf, across, half } = leafAt(Math.atan2(sx, sz))
+    const along = (radius - HUB) / (leaf.reach - HUB)
+    const past = (across - leafWidth(along)) * half * radius + Math.max(0, along - 1) * 0.3
+    const blur = 0.03 + 0.07 * THREE.MathUtils.clamp(along, 0, 1)
+    light *= 1 - 0.66 * (1 - smoothstep(past, -blur * 0.4, blur))
     light *= 1 - 0.35 * Math.exp(-Math.max(y, 0) / 0.02)
     colors.push(light, light, light)
   }
@@ -215,56 +234,94 @@ export function createArrowGeometry() {
   )
 }
 
-export function createLeafGeometry(phi: number, length: number, width: number) {
-  const cos = Math.cos(phi)
-  const sin = Math.sin(phi)
-  return surfaceGeometry(
-    (u, v, out) => {
-      const across = (u - 0.5) * 2
-      const s = THREE.MathUtils.clamp(v, 0, 1)
-      const half = leafHalfWidth(s, width)
-      const along = 0.03 + s * length
-      const bend = 0.06 * Math.sin(s * Math.PI * 0.9) * Math.sin(phi * 3)
-      const side = across * half + bend
-      const x = sin * along + cos * side
-      const z = cos * along - sin * side
-      const surface = topHeightAt(phi, along)
-      const vein = 0.004 * Math.cos(across * Math.PI * 5) * (1 - s)
-      const fold = 0.4 * half * (Math.abs(across) - 0.5) + vein
-      const lift = 0.03 + 0.045 * Math.sin(s * Math.PI) + 0.06 * s * s * (1 + Math.sin(phi * 5))
-      out.set(x, surface + lift + fold, z)
-    },
-    24,
-    36,
-  )
+/**
+ * One thick, domed leaf. Near the stem each leaf fills its whole sector, so
+ * neighbours meet edge to edge and the five read as a single casting.
+ */
+function createLeafGeometry(index: number) {
+  const TOP = 0.7 // u up to here crosses the top side, then returns underneath
+  const leaf = LEAVES[index]
+  const gap = (step: number) => {
+    const other = LEAVES[(index + step + LEAVES.length) % LEAVES.length]
+    return Math.abs(signedAngle(other.phi, leaf.phi)) / 2
+  }
+  const halves = [gap(-1), gap(1)]
+
+  const place = (u: number, v: number, out: THREE.Vector3) => {
+    const under = u > TOP
+    const side = under
+      ? Math.cos(((u - TOP) / (1 - TOP)) * Math.PI)
+      : -Math.cos((u / TOP) * Math.PI)
+    const radius = 0.004 + v * (leaf.reach - 0.004)
+    const along = Math.max(0, (radius - HUB) / (leaf.reach - HUB))
+    const half = halves[side < 0 ? 0 : 1] * leafWidth(along)
+    const phi = leaf.phi + side * half + leaf.curl * along * along
+
+    const full = 0.1 * (1 - 0.68 * along) * Math.sqrt(1 - Math.pow(along, 6))
+    const dome = Math.sqrt(Math.max(0, 1 - side * side))
+    const rib = 0.32 * Math.exp(-Math.sqrt(side * side + 0.003) / 0.22)
+    const hub = 0.045 * Math.exp(-Math.pow(radius / 0.13, 2))
+    const lift = leaf.lift * Math.pow(along, 1.8)
+    const height = under
+      ? -dome * (0.05 - 0.035 * along)
+      : full * (dome * 0.75 + rib * dome) + hub
+    out.set(
+      Math.sin(phi) * radius,
+      topHeightAt(phi, radius) + lift + height,
+      Math.cos(phi) * radius,
+    )
+  }
+  const geometry = surfaceGeometry(place, 80, 72)
+  const uv = geometry.getAttribute('uv')
+  const colors: number[] = []
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i)
+    const v = uv.getY(i)
+    const side = Math.cos((Math.min(u, TOP) / TOP) * Math.PI)
+    // Dark where two leaves meet by the stem, and underneath.
+    const valley = Math.pow(side, 4) * (1 - smoothstep(v, 0.2, 0.55))
+    const light = u > TOP ? 0.3 : (1 - 0.6 * valley) * (0.6 + 0.4 * smoothstep(v, 0.1, 0.3))
+    colors.push(light, light, light)
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  return geometry
 }
 
+export const createLeafGeometries = () => LEAVES.map((_, i) => createLeafGeometry(i))
+
+/** A fluted stem that flares out at the foot, so it flows into the leaves. */
 export function createStemGeometry() {
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, TOP_HEIGHT - DIMPLE_DEPTH - 0.02, 0),
-    new THREE.Vector3(0.005, TOP_HEIGHT - DIMPLE_DEPTH + 0.1, 0),
-    new THREE.Vector3(0.035, TOP_HEIGHT - DIMPLE_DEPTH + 0.2, -0.01),
-  ])
-  const frames = 24
-  const geometry = new THREE.TubeGeometry(curve, frames, 0.055, 20)
-  // Flare the foot and the cut end so it isn't a plain pipe.
+  const foot = TOP_HEIGHT - DIMPLE_DEPTH + 0.02
+  const height = 0.25
+  const geometry = surfaceGeometry(
+    (u, v, out) => {
+      const phi = u * Math.PI * 2
+      // The last stretch folds over the rounded end and in to the centre.
+      const rise = Math.min(v / 0.8, 1)
+      const cap = Math.max(0, (v - 0.8) / 0.2)
+      const flute = 1 + 0.07 * Math.cos(phi * 5) * (1 - cap)
+      const radius =
+        (0.058 + 0.11 * Math.exp(-rise * 6.5) + 0.01 * Math.pow(rise, 4)) *
+        flute *
+        Math.cos((cap * Math.PI) / 2)
+      const bend = 0.075 * rise * rise
+      out.set(
+        Math.sin(phi) * radius + bend,
+        foot + height * rise + 0.022 * Math.sin((cap * Math.PI) / 2) - Math.sin(phi) * radius * 0.35 * rise,
+        Math.cos(phi) * radius + bend * 0.3,
+      )
+    },
+    80,
+    60,
+  )
   const position = geometry.getAttribute('position')
-  const centre = new THREE.Vector3()
-  const p = new THREE.Vector3()
+  const colors: number[] = []
   for (let i = 0; i < position.count; i++) {
-    const s = Math.floor(i / 21) / frames
-    curve.getPointAt(s, centre)
-    p.fromBufferAttribute(position, i).sub(centre)
-    p.multiplyScalar(1 + 0.7 * Math.pow(1 - s, 3) + 0.25 * Math.pow(s, 6)).add(centre)
-    position.setXYZ(i, p.x, p.y, p.z)
+    const light = 0.45 + 0.55 * smoothstep(position.getY(i), foot, foot + 0.12)
+    colors.push(light, light, light)
   }
-  geometry.computeVertexNormals()
-  const cap = new THREE.CircleGeometry(0.068, 20)
-  const end = curve.getPointAt(1)
-  cap.rotateX(-Math.PI / 2)
-  cap.rotateZ(-0.25)
-  cap.translate(end.x, end.y, end.z)
-  return { tube: geometry, cap }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  return geometry
 }
 
 /**
@@ -288,15 +345,15 @@ export function createGrainTexture() {
     const line = random()
     let streak = random()
     for (let x = 0; x < width; x++) {
-      if (random() < 0.035) streak = random()
-      const value = 150 + 50 * (line - 0.5) + 80 * (streak - 0.5) + 40 * (random() - 0.5)
+      if (random() < 0.012) streak = random()
+      const value = 165 + 60 * (line - 0.5) + 44 * (streak - 0.5) + 26 * (random() - 0.5)
       image.data.set([value, value, value, 255], (y * width + x) * 4)
     }
   }
   g.putImageData(image, 0, 0)
   const texture = new THREE.CanvasTexture(canvas)
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-  texture.repeat.set(3, 2)
+  texture.repeat.set(2, 3)
   texture.anisotropy = 8
   return texture
 }

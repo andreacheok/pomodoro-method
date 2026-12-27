@@ -8,10 +8,9 @@ import {
   createBandTexture,
   createBottomGeometry,
   createGrainTexture,
-  createLeafGeometry,
+  createLeafGeometries,
   createStemGeometry,
   createTopGeometry,
-  LEAVES,
 } from './tomatoShape'
 
 /** How far above the table the camera sits. Higher hides the numbers. */
@@ -26,9 +25,13 @@ const RESTING_TURN = THREE.MathUtils.degToRad(-24)
 /** The canvas is this many times wider than the tomato, to fit the shadow. */
 export const CANVAS_SCALE = 1.7
 
-const RED = 0xd01a12
-const GREEN = 0x2c7a3f
-const STEM = 0x24502c
+/** The two metals to choose from. Print is the dial numbers and arrow. */
+export const FINISHES = {
+  steel: { body: 0x979694, leaves: 0x979694, print: 0x1b1a19, bounce: [0.1, 0.1, 0.1] },
+  red: { body: 0x8c4a44, leaves: 0x979694, print: 0xf4f1ec, bounce: [0.2, 0.05, 0.04] },
+} as const
+export type Finish = keyof typeof FINISHES
+
 const MAX_TILT = THREE.MathUtils.degToRad(9)
 const MAX_TURN = THREE.MathUtils.degToRad(16)
 const RADIANS_PER_MINUTE = (Math.PI * 2) / 60
@@ -91,7 +94,7 @@ export class TomatoScene {
   private last = 0
   private clock = 0
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, finish: Finish) {
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true })
     this.renderer.setClearAlpha(0)
     this.renderer.toneMapping = THREE.NeutralToneMapping
@@ -108,59 +111,55 @@ export class TomatoScene {
 
     this.environment = createStudioEnvironment(this.renderer)
     this.scene.environment = this.environment.texture
-    this.build()
+    this.build(finish)
     this.frame = requestAnimationFrame(this.loop)
   }
 
-  private build() {
+  private build(finish: Finish) {
+    const colors = FINISHES[finish]
     const grain = createGrainTexture()
-    const red = new THREE.MeshPhysicalMaterial({
-      color: RED,
-      metalness: 0.92,
-      roughness: 0.62,
-      roughnessMap: grain,
-      bumpMap: grain,
-      bumpScale: 0.12,
-      anisotropy: 0.3,
-      vertexColors: true,
-    })
-    const green = new THREE.MeshPhysicalMaterial({
-      color: GREEN,
-      metalness: 0.7,
-      roughness: 0.5,
+    const metal = (color: number) =>
+      new THREE.MeshPhysicalMaterial({
+        color,
+        metalness: 1,
+        roughness: 0.62,
+        roughnessMap: grain,
+        bumpMap: grain,
+        bumpScale: 0.1,
+        anisotropy: 0.45,
+        vertexColors: true,
+      })
+    const bodyMetal = metal(colors.body)
+    const leafMetal = metal(colors.leaves)
+    leafMetal.side = THREE.DoubleSide
+    const paint = new THREE.MeshStandardMaterial({
+      color: colors.print,
+      roughness: 0.7,
       side: THREE.DoubleSide,
     })
-    const stemGreen = green.clone()
-    stemGreen.color.set(STEM)
-    const paint = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.6,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.25,
-    })
     const print = paint.clone()
+    print.side = THREE.FrontSide
     print.transparent = true
     print.depthWrite = false
     print.map = createBandTexture(this.renderer.capabilities.getMaxAnisotropy())
     print.polygonOffset = true
     print.polygonOffsetFactor = -2
+    this.shadow.material.uniforms.uBounce.value.set(...colors.bounce)
 
-    const top = new THREE.Mesh(createTopGeometry(), red)
-    const bottom = new THREE.Mesh(createBottomGeometry(), red)
+    const top = new THREE.Mesh(createTopGeometry(), bodyMetal)
+    const bottom = new THREE.Mesh(createBottomGeometry(), bodyMetal)
     const band = new THREE.Mesh(createBandGeometry(), print)
     const arrow = new THREE.Mesh(createArrowGeometry(), paint)
-    arrow.material.side = THREE.DoubleSide
     const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.968, 0.968, 0.06, 96, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0x1a0202, roughness: 0.9 }),
+      new THREE.CylinderGeometry(0.977, 0.977, 0.06, 96, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.9 }),
     )
     this.dial.add(bottom, band)
 
-    for (const { phi, length, width } of LEAVES) {
-      this.leaves.add(new THREE.Mesh(createLeafGeometry(phi, length, width), green))
-    }
-    const stem = createStemGeometry()
-    this.leaves.add(new THREE.Mesh(stem.tube, stemGreen), new THREE.Mesh(stem.cap, stemGreen))
+    this.leaves.add(
+      ...createLeafGeometries().map((leaf) => new THREE.Mesh(leaf, leafMetal)),
+      new THREE.Mesh(createStemGeometry(), leafMetal),
+    )
 
     this.solid = [top, bottom, this.leaves]
     const { body } = this

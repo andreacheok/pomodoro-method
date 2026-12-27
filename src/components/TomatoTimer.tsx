@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { DIAL_MAX, MINUTE, usePomodoro } from '../hooks/usePomodoro'
 import { CANVAS_SCALE, TomatoScene } from '../scene/TomatoScene'
+import type { Finish } from '../scene/TomatoScene'
 import './TomatoTimer.css'
 
 /** Moving further than this turns a press into a drag of the dial. */
@@ -15,7 +16,7 @@ function clockText(ms: number) {
 
 type Press = { id: number; x: number; remaining: number; dragging: boolean; wasRunning: boolean }
 
-export function TomatoTimer() {
+export function TomatoTimer({ finish = 'steel' }: { finish?: Finish }) {
   const { mode, status, remaining, rang, toggle, skip, setRemaining } = usePomodoro()
   const stage = useRef<HTMLDivElement>(null)
   const scene = useRef<TomatoScene | null>(null)
@@ -29,9 +30,9 @@ export function TomatoTimer() {
     const canvas = document.createElement('canvas')
     let tomato: TomatoScene
     try {
-      tomato = new TomatoScene(canvas)
+      tomato = new TomatoScene(canvas, finish)
     } catch {
-      // No WebGL here: a plain red circle stands in, and the timer still works.
+      // No WebGL here: a plain circle stands in, and the timer still works.
       const id = setTimeout(() => setNo3d(true))
       return () => clearTimeout(id)
     }
@@ -68,7 +69,7 @@ export function TomatoTimer() {
       canvas.remove()
       scene.current = null
     }
-  }, [])
+  }, [finish])
 
   useEffect(() => {
     scene.current?.setMinutes(remaining / MINUTE)

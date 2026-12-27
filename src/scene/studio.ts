@@ -33,7 +33,7 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer) {
         varying vec3 vDir;
         void main() {
           float y = normalize(vDir).y;
-          float sky = mix(0.16, 0.6, smoothstep(0.0, 1.0, y));
+          float sky = mix(0.07, 0.5, smoothstep(0.0, 1.0, y));
           float ground = mix(0.16, 0.62, smoothstep(0.05, 0.9, -y));
           gl_FragColor = vec4(vec3(y > 0.0 ? sky : ground), 1.0);
         }`,
@@ -45,12 +45,11 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer) {
     width: number,
     height: number,
     intensity: number,
-    color = 0xffffff,
   ) => {
     const mesh = add(
       new THREE.PlaneGeometry(width, height),
       new THREE.MeshBasicMaterial({
-        color: new THREE.Color(color).multiplyScalar(intensity),
+        color: new THREE.Color().setScalar(intensity),
         side: THREE.DoubleSide,
       }),
     )
@@ -58,11 +57,11 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer) {
     mesh.lookAt(0, 0, 0)
   }
 
-  panel([-7, 8, 1], 9, 8, 5.5) // big soft window, top left like the card shadows
-  panel([9, 3.5, 3], 3.5, 8, 2.6) // softer fill on the right
+  panel([-7, 8, 1], 8, 7, 8) // big soft window, top left like the card shadows
+  panel([9, 3.5, 3], 3, 8, 3.4) // softer fill on the right
   panel([-9, 1.5, 6], 2, 7, 1.8) // edge light on the left
-  panel([1, 7, -9], 10, 3, 4.5) // rim light from behind
-  panel([-1, 2.5, 11], 9, 4, 1.7, 0xfff4ec) // low warm glow on the dial
+  panel([1, 7, -9], 10, 3, 6) // rim light from behind
+  panel([-1, 2.5, 11], 9, 4, 1.4) // low glow on the dial
 
   const pmrem = new THREE.PMREMGenerator(renderer)
   const target = pmrem.fromScene(studio, 0.015)
