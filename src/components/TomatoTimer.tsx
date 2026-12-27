@@ -73,7 +73,7 @@ export function TomatoTimer({ finish = 'steel' }: { finish?: Finish }) {
 
   useEffect(() => {
     scene.current?.setMinutes(remaining / MINUTE)
-  }, [remaining])
+  }, [remaining, finish])
 
   useEffect(() => {
     if (status === 'done' && rang) scene.current?.ring()
@@ -88,7 +88,7 @@ export function TomatoTimer({ finish = 'steel' }: { finish?: Finish }) {
           ? 'ticking'
           : 'resting',
     )
-  }, [status, dragging])
+  }, [status, dragging, finish])
 
   const time = clockText(remaining)
   useEffect(() => {
