@@ -1,9 +1,9 @@
 /*
- * Sizes follow the Figma frame, where the tomato is 283px wide.
+ * A little smaller than the Figma frame, where the tomato is 283px wide.
  * Everything is measured from --tomato, so it scales as one piece.
  */
 .tomato-timer {
-  --tomato: clamp(190px, min(22vw, 34vh), 300px);
+  --tomato: clamp(165px, min(18vw, 28vh), 245px);
   --canvas: calc(var(--tomato) * 2.1); /* CANVAS_SCALE in TomatoScene.ts */
   position: relative;
   width: var(--tomato);
@@ -21,34 +21,11 @@
   font-size: calc(var(--tomato) * 0.34);
   line-height: 1;
   color: var(--ink);
-  /* Lit from the top left, like the tomato. */
-  text-shadow:
-    0.02em 0.03em 0.05em rgb(52 46 38 / 0.22),
-    0.06em 0.09em 0.22em rgb(52 46 38 / 0.22);
+  /* Feathers the edge of each digit, so it melts into the page. */
+  filter: blur(0.008em);
   transition:
     translate 450ms ease-out,
     color 350ms ease;
-}
-
-/* A soft pool of shade behind the numbers that runs into the desk shadow. */
-.tomato-timer::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  top: calc(var(--tomato) * -0.42);
-  width: calc(var(--tomato) * 2);
-  height: calc(var(--tomato) * 1.5);
-  translate: -48% 0;
-  background: radial-gradient(
-    closest-side,
-    rgb(70 62 52 / 0.2),
-    rgb(70 62 52 / 0.155) 25%,
-    rgb(70 62 52 / 0.08) 52%,
-    rgb(70 62 52 / 0.025) 77%,
-    transparent
-  );
-  pointer-events: none;
 }
 
 /* Fixed-width cells, so the time doesn't jiggle as it counts. */
@@ -120,19 +97,19 @@
   background: #a3a19d;
 }
 
+/* Tucked just below and to the right of the numbers. */
 .tomato-timer__controls {
   position: absolute;
   z-index: 1;
-  right: calc(100% + var(--tomato) * 0.12);
-  bottom: calc(var(--tomato) * 0.38);
+  left: calc(100% - var(--tomato) * 0.03);
+  top: calc(var(--tomato) * 0.32);
   display: flex;
-  gap: calc(var(--tomato) * 0.06);
 }
 .tomato-timer__controls button {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 20px;
+  height: 32px;
   padding: 0;
   border: 0;
   background: none;
@@ -147,22 +124,20 @@
   scale: 0.88;
 }
 .tomato-timer__controls svg {
-  width: 32px;
-  height: 32px;
+  width: 13px;
+  height: 13px;
   fill: currentColor;
 }
 
 @media (max-width: 640px) {
   .tomato-timer {
-    --tomato: min(57vw, 38vh, 280px);
-    margin-bottom: 84px;
+    --tomato: min(50vw, 33vh, 240px);
+    margin-bottom: 40px;
   }
-  .tomato-timer__controls {
-    right: auto;
-    left: 50%;
-    bottom: -92px;
-    translate: -50% 0;
-    gap: 28px;
+  /* Bigger touch areas, same small icons. */
+  .tomato-timer__controls button {
+    width: 28px;
+    height: 44px;
   }
 }
 
