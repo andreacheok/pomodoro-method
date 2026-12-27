@@ -39,32 +39,16 @@ export function TomatoTimer({ finish = 'steel' }: { finish?: Finish }) {
     host.append(canvas)
     scene.current = tomato
 
-    const watchCursor = (event: globalThis.PointerEvent) => {
-      if (event.pointerType !== 'mouse') return
-      const box = host.getBoundingClientRect()
-      const reach = (offset: number, span: number) => Math.max(-1, Math.min(1, offset / span))
-      tomato.lookAt({
-        x: reach(event.clientX - box.left - box.width / 2, box.width),
-        y: reach(box.top + box.height / 2 - event.clientY, box.height),
-      })
-    }
-    const forgetCursor = () => tomato.lookAt(null)
-    window.addEventListener('pointermove', watchCursor)
-    document.documentElement.addEventListener('pointerleave', forgetCursor)
-
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const applyMotion = () => (tomato.reducedMotion = motion.matches)
     applyMotion()
     motion.addEventListener('change', applyMotion)
     const observer = new ResizeObserver(() => tomato.setSize(host.clientWidth))
     observer.observe(host)
-    tomato.arrive()
 
     return () => {
       motion.removeEventListener('change', applyMotion)
       observer.disconnect()
-      window.removeEventListener('pointermove', watchCursor)
-      document.documentElement.removeEventListener('pointerleave', forgetCursor)
       tomato.dispose()
       canvas.remove()
       scene.current = null
@@ -74,21 +58,6 @@ export function TomatoTimer({ finish = 'steel' }: { finish?: Finish }) {
   useEffect(() => {
     scene.current?.setMinutes(remaining / MINUTE)
   }, [remaining, finish])
-
-  useEffect(() => {
-    if (status === 'done' && rang) scene.current?.ring()
-  }, [status, rang])
-
-  // It ticks while running, rocks gently when waiting, and holds still if paused.
-  useEffect(() => {
-    scene.current?.setLife(
-      dragging || status === 'paused' || status === 'done'
-        ? 'still'
-        : status === 'running'
-          ? 'ticking'
-          : 'resting',
-    )
-  }, [status, dragging, finish])
 
   const time = clockText(remaining)
   useEffect(() => {
@@ -188,6 +157,7 @@ export function TomatoTimer({ finish = 'steel' }: { finish?: Finish }) {
       data-hovered={hovered || dragging}
       data-paused={status === 'paused' && !dragging}
       data-dragging={dragging}
+      data-ringing={status === 'done' && rang}
     >
       <p className="tomato-timer__time" aria-hidden="true">
         {[...time].map((character, i) => (

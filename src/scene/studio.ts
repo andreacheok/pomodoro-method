@@ -38,16 +38,17 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer) {
         void main() {
           vec3 dir = normalize(vDir);
           float angle = atan(dir.x, dir.z); // 0 is towards the viewer
-          float light = mix(0.33, 0.46, smoothstep(-0.2, 1.0, dir.y));
+          // The white desk below glows back up; the room above is a touch dimmer.
+          float light = mix(0.86, 0.66, smoothstep(-0.25, 0.35, dir.y));
           // Upright bands of light and dark all the way round. Curved steel
-          // mirrors these as the bright and dark stripes you see on real pans.
-          float bands = 0.68 * strip(-0.8, angle, 0.34)
-            + 0.75 * strip(0.42, angle, 0.16)
-            + 0.7 * strip(1.35, angle, 0.22)
-            - 0.2 * strip(-0.15, angle, 0.25)
-            - 0.24 * strip(0.88, angle, 0.24)
-            - 0.2 * strip(-1.7, angle, 0.35)
-            - 0.34 * strip(3.14, angle, 0.8); // keeps the outline crisp on white
+          // mirrors these as the soft stripes you see on real pans.
+          float bands = 0.42 * strip(-0.8, angle, 0.42)
+            + 0.34 * strip(0.42, angle, 0.22)
+            + 0.3 * strip(1.35, angle, 0.28)
+            - 0.17 * strip(-0.15, angle, 0.3)
+            - 0.2 * strip(0.88, angle, 0.28)
+            - 0.12 * strip(-1.7, angle, 0.4)
+            - 0.18 * strip(3.14, angle, 0.8);
           light += bands * (1.0 - smoothstep(0.5, 0.92, dir.y));
           gl_FragColor = vec4(vec3(max(light, 0.04)), 1.0);
         }`,
@@ -71,10 +72,10 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer) {
     mesh.lookAt(0, 0, 0)
   }
 
-  panel([-8, 7, 2], 4.4, 4.4, 5.5) // the lamp: a soft window, top left
-  panel([-1, 9, -6], 6, 2, 1.6) // light along the far edge
-  panel([8, 7, 2], 2, 6, 2) // a little fill on the right
-  panel([1.5, 11, 3], 5, 5, 0.12) // dark card overhead, for contrast
+  panel([-8, 7, 2], 5, 5, 3.6) // the lamp: a soft window, top left
+  panel([-1, 9, -6], 6, 2, 1.3) // light along the far edge
+  panel([8, 7, 2], 2, 6, 1.4) // a little fill on the right
+  panel([1.5, 11, 3], 5, 5, 0.4) // dark card overhead, for contrast
 
   const pmrem = new THREE.PMREMGenerator(renderer)
   const target = pmrem.fromScene(studio, 0.015)
