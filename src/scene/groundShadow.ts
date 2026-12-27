@@ -43,7 +43,7 @@ export function createGroundShadow() {
       }
 
       void main() {
-        vec3 lamp = normalize(vec3(-0.62, 1.0, -0.34));
+        vec3 lamp = normalize(vec3(-0.5, 1.0, -0.24));
         vec3 side = normalize(cross(lamp, vec3(0.0, 0.0, 1.0)));
         vec3 up = cross(side, lamp);
         float shade = 0.0;
@@ -62,7 +62,7 @@ export function createGroundShadow() {
         float alpha = 1.0 - (1.0 - shade * 0.34) * (1.0 - contact * 0.6) * (1.0 - ambient);
         // Fade to nothing before the edge of the canvas, so it never looks cut off.
         vec2 edge = abs(vScreen);
-        alpha *= 1.0 - smoothstep(0.72, 0.99, max(edge.x, edge.y));
+        alpha *= 1.0 - smoothstep(0.6, 1.0, max(edge.x, edge.y));
         // Red metal throws a little red back onto the table.
         vec3 tint = mix(vec3(0.05, 0.04, 0.05), vec3(0.32, 0.02, 0.01), contact * 0.7 + ambient);
         gl_FragColor = vec4(tint, alpha);
