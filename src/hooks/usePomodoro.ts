@@ -75,10 +75,10 @@ export function usePomodoro() {
     }
   }, [status])
 
-  // Leave time for the rattle (or the quick spin to zero) before winding on.
+  // Stay on zero for a moment before moving to the next round.
   useEffect(() => {
     if (status !== 'done') return
-    const id = setTimeout(() => dispatch({ type: 'next' }), rang ? 1500 : 650)
+    const id = setTimeout(() => dispatch({ type: 'next' }), rang ? 2400 : 800)
     return () => clearTimeout(id)
   }, [status, rang])
 
@@ -91,3 +91,5 @@ export function usePomodoro() {
 
   return { ...state, toggle, skip, setRemaining }
 }
+
+export type Pomodoro = ReturnType<typeof usePomodoro>

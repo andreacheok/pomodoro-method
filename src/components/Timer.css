@@ -1,0 +1,127 @@
+/* Everything is measured from --tomato, so the timer scales as one piece. */
+.timer {
+  --tomato: clamp(165px, min(18vw, 28vh), 245px);
+  position: relative;
+  width: var(--tomato);
+  height: calc(var(--tomato) * 0.42);
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* With the big tomato switched on, the timer grows to make room for it. */
+.timer:has(.tomato) {
+  height: calc(var(--tomato) * 1.27);
+}
+
+/* The task being worked on, or "break", just above the numbers. */
+.timer__label {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 2px);
+  left: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 15px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: sharpen 600ms ease-out;
+}
+
+.timer__time {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  font-size: calc(var(--tomato) * 0.34);
+  line-height: 1;
+  transition:
+    translate 450ms ease-out,
+    color 350ms ease;
+}
+/* Fixed-width cells, so the time doesn't jiggle as it counts. */
+.timer__time span {
+  width: 0.62em;
+  text-align: center;
+}
+.timer__time span[data-colon='true'] {
+  width: 0.3em;
+}
+.timer[data-paused='true'] .timer__time {
+  color: var(--ink-faint);
+}
+.timer:has(.tomato[data-hovered='true']) .timer__time {
+  translate: 0 -8%;
+}
+
+/* Time's up: the numbers turn red and shiver, like a kitchen timer ringing. */
+.timer[data-zero='true'] .timer__time {
+  color: var(--tomato-red);
+  transition-duration: 450ms, 80ms;
+  animation: shiver 800ms linear 3;
+}
+/* Each shiver dies down, then rests for a moment. */
+@keyframes shiver {
+  0%,
+  65%,
+  100% {
+    transform: none;
+  }
+  8%,
+  24% {
+    transform: translateX(-0.035em) rotate(-0.7deg);
+  }
+  16%,
+  32% {
+    transform: translateX(0.035em) rotate(0.7deg);
+  }
+  40% {
+    transform: translateX(-0.02em) rotate(-0.4deg);
+  }
+  48% {
+    transform: translateX(0.02em) rotate(0.4deg);
+  }
+  56% {
+    transform: translateX(-0.01em);
+  }
+}
+
+/* Tucked just below and to the right of the numbers. */
+.timer__controls {
+  position: absolute;
+  z-index: 1;
+  left: calc(100% - var(--tomato) * 0.03);
+  top: calc(var(--tomato) * 0.32);
+  display: flex;
+}
+.timer__controls button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 32px;
+  cursor: pointer;
+  transition: scale 200ms var(--spring-small);
+}
+.timer__controls button:hover {
+  scale: 1.1;
+}
+.timer__controls button:active {
+  scale: 0.88;
+}
+.timer__controls svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+}
+
+@media (max-width: 639px) {
+  .timer {
+    --tomato: min(50vw, 33vh, 240px);
+  }
+  /* Bigger touch areas, same small icons. */
+  .timer__controls button {
+    width: 28px;
+    height: 44px;
+  }
+}
