@@ -1,64 +1,59 @@
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  /* Colours */
+  --ink: #000;
+  --ink-soft: rgb(0 0 0 / 0.6);
+  --ink-faint: #b4b4b4;
+  --ink-line: rgb(0 0 0 / 0.6);
+  --paper: #fff;
+  --card: #fff;
+  --card-rim: transparent;
+  --hairline: rgb(0 0 0 / 0.05);
+  --shadow: rgb(0 0 0 / 0.05);
+  --shadow-lifted: rgb(0 0 0 / 0.08);
+  --tomato-red: #ff340c;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  /* Text sizes. The left side shrinks a little on short screens. */
+  --text-large: clamp(22px, 2.3vw, 32px);
+  --text: clamp(14px, 1.6vh, 16px);
+  --text-card: 13px;
+  --row: clamp(20px, 2.4vh, 24px);
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  /* Bounces: a big one for tomatoes and landing cards, a soft one for the
+     archive, and a small one for everything else. */
+  --spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121,
+    1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991,
+    0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1
+  );
+  --spring-soft: cubic-bezier(0.3, 1.15, 0.4, 1);
+  --spring-small: cubic-bezier(0.3, 1.6, 0.5, 1);
+
+  font-family: 'Kaisei Tokumin', 'Times New Roman', serif;
+  color: var(--ink);
+  background: var(--paper);
+  color-scheme: light;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+/* Dark mode. The sun in the top right switches it on. */
+:root[data-theme='dark'] {
+  --ink: #f2f2f2;
+  --ink-soft: rgb(255 255 255 / 0.8);
+  --ink-faint: #949494;
+  --ink-line: rgb(255 255 255 / 0.4);
+  --paper: #0f0f0f;
+  /* Shadows barely show on black, so cards are a little lighter, with a rim. */
+  --card: #181818;
+  --card-rim: rgb(255 255 255 / 0.09);
+  --hairline: rgb(255 255 255 / 0.09);
+  --shadow: rgb(0 0 0 / 0.25);
+  --shadow-lifted: rgb(0 0 0 / 0.45);
+  color-scheme: dark;
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -66,46 +61,63 @@ body {
   margin: 0;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+/* Text you select. */
+::selection {
+  background: var(--tomato-red);
+  color: #fff;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
+/* Buttons and fields start out plain, so they look like the text around them. */
+button,
+input,
+textarea {
   margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
 }
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
+::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+:is(button, a, [type='checkbox']):focus-visible {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 2px;
   border-radius: 4px;
-  color: var(--text-h);
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+/* A card flying to or from the archive. See helpers/glide.ts. */
+::view-transition-group(moving-card) {
+  z-index: 1;
+  animation-duration: 480ms;
+  animation-timing-function: cubic-bezier(0.3, 1.15, 0.4, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+}
+/* Nothing to fly to means it was deleted: it shrinks away. */
+::view-transition-old(moving-card):only-child {
+  animation: 300ms ease-in both shrink-away;
+}
+@keyframes shrink-away {
+  to {
+    opacity: 0;
+    scale: 0.85;
+    filter: blur(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
 }

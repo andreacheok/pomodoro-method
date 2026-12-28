@@ -1,0 +1,36 @@
+.header {
+  cursor: default;
+  user-select: none;
+}
+.header__line {
+  min-height: 1.16em;
+  margin: 0;
+  font-size: var(--text-large);
+  font-weight: 400;
+  line-height: 1.16;
+}
+
+.word {
+  display: inline-block;
+  animation: sharpen 900ms ease-out both;
+  animation-delay: calc(200ms + var(--order) * 90ms);
+  transform-origin: 0 80%;
+  transition: transform 420ms var(--spring-small);
+  transition-delay: calc(var(--nth) * 22ms);
+}
+/* The big phrase under the mouse leans into italics, word by word. The font has no
+   italic, so this slants it. */
+.words:hover > .word {
+  transform: skewX(-12deg);
+}
+@keyframes sharpen {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    translate: 0 0.18em;
+  }
+}
+
+.words--small {
+  font-size: 0.75em;
+}

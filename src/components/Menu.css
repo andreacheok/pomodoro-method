@@ -1,0 +1,89 @@
+.menu,
+.menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.menu {
+  font-size: var(--text);
+  line-height: var(--row);
+}
+
+.menu button {
+  display: block;
+  height: var(--row);
+  cursor: pointer;
+}
+.menu__title {
+  position: relative;
+  padding-left: 27px;
+}
+.menu__item {
+  margin-left: 27px;
+  color: var(--ink-soft);
+  transition:
+    color 200ms ease,
+    translate 350ms var(--spring-small);
+}
+.menu__item:hover {
+  color: var(--ink);
+  translate: 5px 0;
+}
+.menu__item:active {
+  translate: 2px 0;
+}
+.menu__item[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+/* "sort" and its items sit one step further in. */
+.menu__group[data-sub='true'] {
+  margin-left: 27px;
+}
+.menu__group[data-sub='true'] .menu__title {
+  color: var(--ink-soft);
+}
+
+/* Two strokes: the upright one turns flat when a group opens, plus to minus. */
+.menu__sign::before,
+.menu__sign::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--row) / 2);
+  left: 0;
+  width: 11px;
+  height: 1px;
+  background: currentColor;
+  transition: rotate 350ms var(--spring-small);
+}
+.menu__sign::after {
+  rotate: 90deg;
+}
+.menu__group[data-open='true'] > .menu__title .menu__sign::after {
+  rotate: 0deg;
+}
+.menu__title:hover .menu__sign::before,
+.menu__title:hover .menu__sign::after {
+  scale: 1.25 1;
+}
+
+/* Closing squeezes the row to nothing, so everything below slides up. */
+.menu__fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  filter: blur(4px);
+  transition:
+    grid-template-rows 420ms cubic-bezier(0.3, 0, 0.1, 1),
+    opacity 260ms ease,
+    filter 260ms ease;
+}
+.menu__fold > ul {
+  min-height: 0;
+  overflow: hidden;
+}
+.menu__group[data-open='true'] > .menu__fold {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  filter: none;
+}

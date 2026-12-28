@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Go dark before the page shows, so it doesn't flash white first.
+      try {
+        if (localStorage.getItem('pomodoro-theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+        }
+      } catch {}
+    </script>
     <title>pomodoro-timer</title>
   </head>
   <body>

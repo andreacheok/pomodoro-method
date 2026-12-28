@@ -1,0 +1,15 @@
+.print-tomato {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.print-tomato__fruit {
+  transition: fill 900ms ease;
+}
+.print-tomato__leaves {
+  fill: #157a4c;
+}
+.print-tomato__stem {
+  fill: #0d5534;
+}

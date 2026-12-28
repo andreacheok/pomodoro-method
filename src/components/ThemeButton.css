@@ -1,0 +1,57 @@
+.theme {
+  display: grid;
+  place-items: center;
+  /* A bigger area to press than the icon itself. */
+  margin: -10px -8px;
+  padding: 10px 8px;
+  cursor: pointer;
+}
+.theme svg {
+  width: 26px;
+  height: 26px;
+  overflow: visible;
+  fill: currentColor;
+  transition:
+    rotate 600ms var(--spring-small),
+    scale 300ms var(--spring-small);
+}
+.theme:hover svg {
+  rotate: 33deg;
+}
+.theme[data-dark='true']:hover svg {
+  rotate: -14deg;
+}
+.theme:active svg {
+  scale: 0.85;
+}
+
+.theme__bite {
+  translate: 12px -12px;
+  transition: translate 450ms ease;
+}
+.theme__disc,
+.theme__rays {
+  transform-origin: 20px 20px;
+  transition:
+    scale 600ms var(--spring-small),
+    rotate 600ms var(--spring-small),
+    opacity 200ms ease;
+}
+
+/* The middle of the sun is open. The disc hides there until it's a moon. */
+.theme__disc {
+  scale: 0;
+}
+
+/* The moon: the disc grows, the bite slides in and the rays fold away. */
+.theme[data-dark='true'] .theme__bite {
+  translate: 0 0;
+}
+.theme[data-dark='true'] .theme__disc {
+  scale: 2.15;
+}
+.theme[data-dark='true'] .theme__rays {
+  rotate: 60deg;
+  scale: 0.4;
+  opacity: 0;
+}

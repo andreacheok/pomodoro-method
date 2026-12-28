@@ -1,0 +1,212 @@
+.archive,
+.archive__empty {
+  --step: 46px; /* between cards in the stack */
+  --spread: 128px; /* between cards in the open list */
+  flex: 1;
+  min-height: 0;
+}
+.archive {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* Extra room for the stack to lean, and for shadows that would be cut off. */
+  width: calc(var(--slim) + 70px);
+  margin: 0 -24px;
+}
+.archive__empty {
+  margin: 0;
+  padding-top: 14px;
+  color: var(--ink-faint);
+  font-size: var(--text-card);
+}
+.archive__more {
+  align-self: flex-end;
+  flex: none;
+  /* Ends where the search line ends. */
+  margin: 6px 46px 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  cursor: pointer;
+}
+.archive__more:hover {
+  color: var(--ink);
+}
+
+.archive__window {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.archive__list {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 24px 0;
+  isolation: isolate;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.archive[data-open='true'] .archive__list {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.archive__list ul {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.archive[data-open='true'] ul {
+  /* The extra lets the last card scroll clear of the bottom edge. */
+  height: calc(var(--count) * var(--spread) + 90px);
+}
+
+/* Cards blur and fade as they reach the top and bottom, like on jrhu.me. */
+.edge {
+  --strength: 1;
+  position: absolute;
+  inset: auto 0 0;
+  height: 110px;
+  pointer-events: none;
+}
+.edge[data-side='top'] {
+  --strength: var(--above, 0);
+  inset: 0 0 auto;
+  height: 80px;
+  rotate: 180deg;
+}
+.edge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent, var(--paper));
+  opacity: var(--strength);
+}
+.edge span {
+  --blur: 0.75px;
+  position: absolute;
+  inset: 0;
+  -webkit-backdrop-filter: blur(calc(var(--blur) * var(--strength)));
+  backdrop-filter: blur(calc(var(--blur) * var(--strength)));
+  mask-image: linear-gradient(transparent, #000 37px);
+}
+.edge span:nth-child(2) {
+  --blur: 1.5px;
+  top: 33%;
+}
+.edge span:nth-child(3) {
+  --blur: 3px;
+  top: 66%;
+}
+
+.archived {
+  position: absolute;
+  width: var(--slim);
+  height: 280px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--card-rim),
+    5px 4px 16.3px 8px var(--shadow);
+  font-size: var(--text-card);
+  cursor: grab;
+  user-select: none;
+  /* Each card sits a little lower and further left than the one behind it, so
+     the front one lines up with the search line. */
+  --lean: calc((min(var(--count), 3) - 1 - var(--depth)) * 10px);
+  translate: var(--lean) calc(var(--depth) * var(--step));
+  transition:
+    translate 650ms var(--spring-soft),
+    height 450ms ease,
+    opacity 250ms ease;
+  transition-delay: calc(var(--depth) * 25ms);
+}
+.archived[data-hidden='true'] {
+  opacity: 0;
+}
+.archived[data-lifted='true'] {
+  opacity: 0;
+}
+.archive[data-open='false'] .archived:hover {
+  translate: var(--lean) calc(var(--depth) * var(--step) - 6px);
+}
+.archive[data-open='true'] .archived {
+  height: 112px;
+  translate: 0 calc(var(--i) * var(--spread));
+}
+.archived--held {
+  position: fixed;
+  z-index: 999;
+  height: 112px;
+  rotate: -2deg;
+  scale: 1.03;
+  box-shadow:
+    0 0 0 1px var(--card-rim),
+    10px 14px 34px 10px var(--shadow-lifted);
+  cursor: grabbing;
+  translate: none;
+  transition: none;
+}
+
+.archived__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  margin: 0 19px;
+  border-bottom: 1px solid var(--ink-line);
+}
+.archived__bar span {
+  flex: 1;
+  overflow: hidden;
+  font-size: 0.85em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.archived__bar span[data-untitled='true'] {
+  color: var(--ink-soft);
+}
+.archived__bar button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 28px;
+  cursor: pointer;
+  transition: scale 250ms var(--spring-small);
+}
+.archived__bar button:hover {
+  scale: 1.18;
+}
+.archived__bar svg {
+  display: block;
+  width: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.archived__preview {
+  display: -webkit-box;
+  margin: 10px 19px;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 0.9em;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+@media (max-width: 639px) {
+  .archived__bar button {
+    width: 32px;
+  }
+  .archive__list ul {
+    height: calc(min(var(--count), 3) * var(--step) + 60px);
+  }
+  .archive[data-open='true'] .archive__list {
+    max-height: 62svh;
+    overscroll-behavior: auto;
+  }
+}
